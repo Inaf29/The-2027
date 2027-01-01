@@ -532,8 +532,8 @@
   }
   .modal-box .info-box b{color:var(--slate)}
 
-  /* ---------- PIN GATE ---------- */
-  #pinGate{
+  /* ---------- AUTH GATE (SUPABASE AUTH) ---------- */
+  #authGate{
     position:fixed;inset:0;z-index:110;display:none;
     align-items:center;justify-content:center;padding:24px;
     background:
@@ -542,29 +542,23 @@
       #edf1f8;
     color:var(--txt);
   }
-  #pinGate.show{display:flex}
-  .pin-box{width:100%;max-width:320px;text-align:center}
-  .pin-box .pin-ic{font-size:40px;margin-bottom:10px}
-  .pin-box h2{font-size:24px;margin-bottom:6px;color:var(--slate)}
-  .pin-box p{font-size:12.5px;color:var(--mut);margin-bottom:20px;line-height:1.55}
-  .pin-dots{display:flex;justify-content:center;gap:14px;margin-bottom:22px}
-  .pin-dot{
-    width:14px;height:14px;border-radius:50%;
-    border:1.5px solid rgba(28,34,46,.25);transition:.15s;
+  #authGate.show{display:flex}
+  .auth-card{
+    width:100%;max-width:360px;text-align:center;
+    background:rgba(255,255,255,.76);border:1px solid rgba(255,255,255,.92);
+    border-radius:32px;padding:34px 24px 28px;
+    box-shadow:0 20px 50px rgba(42,58,92,.14);
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
   }
-  .pin-dot.filled{background:linear-gradient(135deg,#e464b8,#a578f6);border-color:transparent;transform:scale(1.1)}
+  .auth-card h2{font-size:24px;margin-bottom:6px;color:var(--slate)}
+  .auth-card p{font-size:12.5px;color:var(--mut);margin-bottom:20px;line-height:1.55}
+  .auth-input{
+    width:100%;background:rgba(255,255,255,.88);border:1px solid rgba(28,34,46,.12);
+    color:var(--txt);border-radius:999px;padding:13px 18px;
+    font-size:14px;font-family:var(--sans);outline:none;margin-bottom:10px;
+  }
+  .auth-input:focus{border-color:var(--coral);background:#ffffff}
   .pin-err{color:#d93b68;font-size:12px;min-height:18px;margin-bottom:10px}
-  .pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .pin-key{
-    background:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.9);
-    color:var(--slate);border-radius:999px;padding:16px 0;
-    font-size:20px;font-weight:700;cursor:pointer;font-family:var(--sans);
-    transition:transform .2s cubic-bezier(.34,1.56,.64,1);
-    box-shadow:0 6px 16px rgba(42,58,92,.08), inset 0 1px 1px #ffffff;
-    backdrop-filter:blur(14px);
-  }
-  .pin-key:active{background:var(--coral-soft);transform:scale(.94)}
-  .pin-key.muted{font-size:14px;color:var(--mut)}
 
   /* ---------- SYNC & ROLE PILLS ---------- */
   .sync-pill{
@@ -800,32 +794,17 @@
 <!-- ============ FLOATING GLASS TOAST ============ -->
 <div id="toast" role="status" aria-live="polite"><span class="t-dot"></span><span id="toastText"></span></div>
 
-<!-- ============ PIN GATE ============ -->
-<div id="pinGate">
-  <div class="pin-box">
-    <div class="pin-ic"><span class="ico-svg"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></div>
-    <h2>Masukkan PIN</h2>
-    <p>PIN pasangan untuk mode harian, atau PIN pengirim untuk update pesan & pantau kabar.</p>
-    <div class="pin-dots" id="pinDots">
-      <div class="pin-dot"></div><div class="pin-dot"></div>
-      <div class="pin-dot"></div><div class="pin-dot"></div>
-    </div>
-    <div class="pin-err" id="pinErr"></div>
-    <div class="pin-pad">
-      <button class="pin-key" onclick="pinPress('1')">1</button>
-      <button class="pin-key" onclick="pinPress('2')">2</button>
-      <button class="pin-key" onclick="pinPress('3')">3</button>
-      <button class="pin-key" onclick="pinPress('4')">4</button>
-      <button class="pin-key" onclick="pinPress('5')">5</button>
-      <button class="pin-key" onclick="pinPress('6')">6</button>
-      <button class="pin-key" onclick="pinPress('7')">7</button>
-      <button class="pin-key" onclick="pinPress('8')">8</button>
-      <button class="pin-key" onclick="pinPress('9')">9</button>
-      <button class="pin-key muted" onclick="pinClear()">Hapus</button>
-      <button class="pin-key" onclick="pinPress('0')">0</button>
-      <button class="pin-key muted" onclick="pinBack()">⌫</button>
-    </div>
-  </div>
+<!-- ============ AUTH GATE (SUPABASE LOGIN) ============ -->
+<div id="authGate">
+  <form class="auth-card" onsubmit="doAuthLogin(event)">
+    <div class="pin-ic" style="margin:0 auto 14px"><span class="ico-svg"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></div>
+    <h2>Masuk Ruang Kita</h2>
+    <p>Masuk dengan akun pribadi untuk menyinkronkan jurnal, kenangan, dan surat secara aman.</p>
+    <input class="auth-input" id="authEmail" type="email" autocomplete="email" placeholder="Email" required>
+    <input class="auth-input" id="authPass" type="password" autocomplete="current-password" placeholder="Password" required>
+    <div class="pin-err" id="authErr"></div>
+    <button class="btn primary" id="btnAuthSubmit" type="submit" style="width:100%">Masuk</button>
+  </form>
 </div>
 
 <!-- ============ SPLASH ============ -->
@@ -854,7 +833,7 @@
   </div>
   <div class="right">
     <div class="sync-pill" id="syncPill" onclick="manualSync()" title="Status Sinkronisasi">● Lokal</div>
-    <button class="icon-btn" onclick="lockApp()" title="Kunci PIN" style="padding:8px 10px"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
+    <button class="icon-btn" onclick="logoutApp()" title="Keluar Akun" style="padding:8px 10px"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
     <div class="avatar" id="roleAvatar" title="Mode Pasangan"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>
   </div>
 </header>
@@ -1066,7 +1045,9 @@ const CONFIG = {
   ketemu:       '2027-04-10T09:00:00',
   // Isi Project URL & Anon Key Supabase langsung di sini:
   supabaseUrl: 'https://gyyawqgpdxgtppjxsooe.supabase.co',
-  supabaseAnonKey: 'sb_publishable_vYzRNonre4CilXIoCBCLtA_nQrXzdCC'
+  supabaseAnonKey: 'sb_publishable_vYzRNonre4CilXIoCBCLtA_nQrXzdCC',
+  // Opsional: isi email kamu agar otomatis masuk Mode Pengirim saat login
+  creatorEmail: ''
 };
 
 /* =========================================================
@@ -1252,89 +1233,9 @@ function saveStore(){
 }
 
 /* =========================================================
-   KEAMANAN PIN & MODE PERAN (PASANGAN / PENGIRIM)
+   SUPABASE AUTH & MODE PERAN (PASANGAN / PENGIRIM)
    ========================================================= */
-let currentRole = sessionStorage.getItem('jst-role') || 'partner';
-let pinBuffer = '';
-
-function getPinCfg(){
-  return { enabled: true, partnerPin: '2911', creatorPin: '2027' };
-}
-function showPinGateIfNeeded(){
-  const cfg = getPinCfg();
-  if (!cfg.enabled) {
-    applyRoleUI(currentRole);
-    return;
-  }
-  if (sessionStorage.getItem('jst-unlocked') === '1') {
-    applyRoleUI(currentRole);
-    return;
-  }
-  pinBuffer = '';
-  renderPinDots();
-  $('#pinErr').textContent = '';
-  $('#pinGate').classList.add('show');
-}
-function lockApp(){
-  sessionStorage.removeItem('jst-unlocked');
-  pinBuffer = '';
-  renderPinDots();
-  $('#pinErr').textContent = '';
-  $('#pinGate').classList.add('show');
-}
-function renderPinDots(){
-  const dots = document.querySelectorAll('#pinDots .pin-dot');
-  dots.forEach((d, i) => d.classList.toggle('filled', i < pinBuffer.length));
-}
-function pinPress(digit){
-  if (pinBuffer.length >= 4) return;
-  pinBuffer += digit;
-  renderPinDots();
-  $('#pinErr').textContent = '';
-  if (pinBuffer.length === 4) {
-    const cfg = getPinCfg();
-    if (pinBuffer === cfg.creatorPin) {
-      currentRole = 'pengirim';
-      unlockSuccess();
-    } else if (pinBuffer === cfg.partnerPin) {
-      currentRole = 'partner';
-      unlockSuccess();
-    } else {
-      $('#pinErr').textContent = 'PIN salah. Coba lagi ya.';
-      setTimeout(() => { pinBuffer = ''; renderPinDots(); }, 350);
-    }
-  }
-}
-function pinBack(){
-  pinBuffer = pinBuffer.slice(0, -1);
-  renderPinDots();
-}
-function pinClear(){
-  pinBuffer = '';
-  renderPinDots();
-  $('#pinErr').textContent = '';
-}
-function unlockSuccess(){
-  sessionStorage.setItem('jst-unlocked', '1');
-  sessionStorage.setItem('jst-role', currentRole);
-  $('#pinGate').classList.remove('show');
-  applyRoleUI(currentRole);
-}
-function applyRoleUI(role){
-  const isCreator = role === 'pengirim';
-  const cp = $('#creatorPanel');
-  if (cp) cp.classList.toggle('show', isCreator);
-  const av = $('#roleAvatar');
-  if (av) {
-    av.innerHTML = isCreator ? ICONS.mail : ICONS.heart;
-    av.title = isCreator ? 'Mode Pengirim' : 'Mode Pasangan';
-  }
-  if (isCreator) renderCreatorSummary();
-}
-
-/* =========================================================
-   SUPABASE — SINKRONISASI 2 ARAH (REALTIME)
-   ========================================================= */
+let currentRole = 'partner';
 let sbClient = null;
 let sbChannel = null;
 let sbConnected = false;
@@ -1345,13 +1246,105 @@ function getSbCfg(){
     key: (CONFIG.supabaseAnonKey || '').trim()
   };
 }
+function applyRoleUI(role){
+  currentRole = role;
+  const isCreator = role === 'pengirim';
+  const cp = $('#creatorPanel');
+  if (cp) cp.classList.toggle('show', isCreator);
+  const av = $('#roleAvatar');
+  if (av) {
+    av.innerHTML = isCreator ? ICONS.mail : ICONS.heart;
+    av.title = isCreator ? 'Mode Pengirim' : 'Mode Pasangan';
+  }
+  if (isCreator) renderCreatorSummary();
+}
+function showAuthGate(){
+  $('#authErr').textContent = '';
+  $('#authGate').classList.add('show');
+}
+function hideAuthGate(){
+  $('#authGate').classList.remove('show');
+}
+async function doAuthLogin(e){
+  e.preventDefault();
+  if (!sbClient) {
+    $('#authErr').textContent = 'Supabase belum terkonfigurasi.';
+    return;
+  }
+  const email = ($('#authEmail').value || '').trim();
+  const password = $('#authPass').value || '';
+  const btn = $('#btnAuthSubmit');
+  $('#authErr').textContent = '';
+  btn.disabled = true;
+  btn.textContent = 'Memeriksa...';
+  try {
+    const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    $('#authPass').value = '';
+    await onSessionReady(data.user);
+    showToast('Berhasil masuk ✦');
+  } catch(err){
+    $('#authErr').textContent = 'Email atau password salah.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Masuk';
+  }
+}
+async function logoutApp(){
+  if (!confirm('Keluar dari akun ini?')) return;
+  if (sbChannel && sbClient) {
+    sbClient.removeChannel(sbChannel);
+    sbChannel = null;
+  }
+  if (sbClient) await sbClient.auth.signOut();
+  sbConnected = false;
+  localStorage.removeItem(STORE_KEY);
+  store = { checkin:{}, mood:{}, gratitude:{}, journal:[], logbook:[], letters:[], wishlist:[], songs:[], fashion:[], water:{}, magangStart:'', customDailyMsg:'' };
+  allPhotos = [];
+  renderAllViews();
+  renderPhotos();
+  setSyncStatus('local', '● Keluar');
+  showAuthGate();
+  showToast('Berhasil keluar.');
+}
+async function onSessionReady(user){
+  hideAuthGate();
+  const creatorEmail = (CONFIG.creatorEmail || '').trim().toLowerCase();
+  const isCreator = !!(creatorEmail && user && user.email && user.email.toLowerCase() === creatorEmail);
+  applyRoleUI(isCreator ? 'pengirim' : 'partner');
+  setSyncStatus('syncing', '🔄 Sync...');
+  try {
+    await sbPullAll();
+    sbSubscribeRealtime();
+    sbConnected = true;
+    setSyncStatus('online', '🟢 Sinkron');
+  } catch(e){
+    console.warn('Sync error:', e);
+    sbConnected = false;
+    setSyncStatus('local', '● Offline');
+  }
+}
+
+/* =========================================================
+   SUPABASE — SINKRONISASI 2 ARAH (REALTIME)
+   ========================================================= */
 async function manualSync(){
   const { url, key } = getSbCfg();
   if (!url || !key) {
     showToast('Kredensial Supabase belum diisi di CONFIG.');
     return;
   }
-  await initSupabase();
+  if (!sbClient) {
+    await initSupabase();
+    return;
+  }
+  const { data } = await sbClient.auth.getSession();
+  if (!data || !data.session) {
+    showAuthGate();
+    return;
+  }
+  await onSessionReady(data.session.user);
+  showToast('Sinkronisasi selesai ✓');
 }
 function setSyncStatus(state, label){
   const pill = $('#syncPill');
@@ -1364,16 +1357,20 @@ async function initSupabase(){
   if (!url || !key || !window.supabase) {
     sbClient = null; sbConnected = false;
     setSyncStatus('local', '● Lokal');
+    applyRoleUI('partner');
     return false;
   }
   try {
-    setSyncStatus('syncing', '🔄 Sync...');
     sbClient = window.supabase.createClient(url, key);
-    await sbPullAll();
-    sbSubscribeRealtime();
-    sbConnected = true;
-    setSyncStatus('online', '🟢 Sinkron');
-    return true;
+    const { data } = await sbClient.auth.getSession();
+    if (data && data.session && data.session.user) {
+      await onSessionReady(data.session.user);
+      return true;
+    } else {
+      setSyncStatus('local', '● Login');
+      showAuthGate();
+      return false;
+    }
   } catch(e) {
     console.warn('Supabase init error:', e);
     sbConnected = false;
@@ -1404,12 +1401,11 @@ async function sbDelete(table, col, val){
 }
 async function sbPullAll(){
   if (!sbClient) return;
-  const [ck, md, gr, jn, lb, lt, wl, sg, ph, dm, fl] = await Promise.all([
+  const [ck, md, gr, jn, lt, wl, sg, ph, dm, fl] = await Promise.all([
     sbClient.from('checkins').select('*'),
     sbClient.from('moods').select('*'),
     sbClient.from('gratitudes').select('*'),
     sbClient.from('journals').select('*').order('created_at', { ascending: false }),
-    sbClient.from('logbooks').select('*').order('created_at', { ascending: false }),
     sbClient.from('letters').select('*').order('created_at', { ascending: true }),
     sbClient.from('wishlist').select('*').order('created_at', { ascending: true }),
     sbClient.from('songs').select('*').order('added_at', { ascending: false }),
@@ -1422,7 +1418,6 @@ async function sbPullAll(){
   if (md.data) md.data.forEach(r => { store.mood[r.day_key] = r.mood; });
   if (gr.data) gr.data.forEach(r => { store.gratitude[r.day_key] = [r.item1 || '', r.item2 || '', r.item3 || '']; });
   if (jn.data) store.journal = jn.data.map(r => ({ id: r.id, dateLabel: r.date_label, text: r.text, mood: r.mood, createdAt: Number(r.created_at) }));
-  if (lb.data) store.logbook = lb.data.map(r => ({ id: r.id, dayKey: r.day_key, dateLabel: r.date_label, learned: r.learned, people: r.people, win: r.win, createdAt: Number(r.created_at) }));
   if (lt.data) store.letters = lt.data.map(r => ({ id: r.id, ic: r.ic, title: r.title, sub: r.sub, body: r.body, custom: true, sender: r.sender, createdAt: Number(r.created_at) }));
   if (wl.data) store.wishlist = wl.data.map(r => ({ id: r.id, text: r.text, done: !!r.done, createdAt: Number(r.created_at) }));
   if (sg.data) store.songs = sg.data.map(r => ({ id: r.id, title: r.title, artist: r.artist, videoId: r.video_id, note: r.note, addedAt: Number(r.added_at) }));
@@ -1435,10 +1430,20 @@ async function sbPullAll(){
   if (fl.data) store.fashion = fl.data.map(r => ({ id: r.id, topic: r.topic, title: r.title, imageUrl: r.image_url, custom: true, createdAt: Number(r.created_at) }));
 
   if (ph.data && ph.data.length) {
+    const paths = ph.data.map(r => r.storage_path).filter(Boolean);
+    const signedMap = {};
+    if (paths.length) {
+      const { data: signedList } = await sbClient.storage.from('memories').createSignedUrls(paths, 3600);
+      if (signedList) {
+        signedList.forEach(item => {
+          if (item.path && item.signedUrl) signedMap[item.path] = item.signedUrl;
+        });
+      }
+    }
     allPhotos = ph.data.map(r => ({
       id: r.id,
       storagePath: r.storage_path,
-      dataUrl: r.public_url,
+      dataUrl: signedMap[r.storage_path] || r.public_url || '',
       caption: r.caption || 'Kenangan',
       dateLabel: r.date_label || '',
       createdAt: Number(r.created_at)
@@ -1453,7 +1458,7 @@ let sbPullTimer = null;
 function sbSubscribeRealtime(){
   if (!sbClient) return;
   if (sbChannel) { sbClient.removeChannel(sbChannel); sbChannel = null; }
-  const tables = ['checkins','moods','gratitudes','journals','logbooks','letters','wishlist','songs','photos','daily_messages','fashion_looks'];
+  const tables = ['checkins','moods','gratitudes','journals','letters','wishlist','songs','photos','daily_messages','fashion_looks'];
   let ch = sbClient.channel('couple-sync');
   tables.forEach(t => {
     ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => {
@@ -2363,9 +2368,7 @@ async function handlePhotoUpload(files){
         const blob = dataURLtoBlob(dataUrl);
         const { error: upErr } = await sbClient.storage.from('memories').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
         if (!upErr) {
-          const { data: pub } = sbClient.storage.from('memories').getPublicUrl(path);
-          const publicUrl = pub ? pub.publicUrl : dataUrl;
-          await sbUpsert('photos', { id, storage_path: path, public_url: publicUrl, caption: 'Kenangan', date_label: dateLabel, created_at: createdAt });
+          await sbUpsert('photos', { id, storage_path: path, public_url: '', caption: 'Kenangan', date_label: dateLabel, created_at: createdAt });
           done++;
           continue;
         }
@@ -2401,7 +2404,7 @@ async function savePhotoCaption(id){
   if (!p) return;
   p.caption = $('#pcInput').value.trim() || 'Kenangan';
   if (sbClient && p.storagePath) {
-    await sbUpsert('photos', { id: p.id, storage_path: p.storagePath, public_url: p.dataUrl, caption: p.caption, date_label: p.dateLabel || '', created_at: p.createdAt || Date.now() });
+    await sbUpsert('photos', { id: p.id, storage_path: p.storagePath, public_url: '', caption: p.caption, date_label: p.dateLabel || '', created_at: p.createdAt || Date.now() });
     renderPhotos();
   } else {
     await dbPut(p);
@@ -2735,7 +2738,6 @@ function shuffleAffirm(){
    INIT
    ========================================================= */
 async function init(){
-  showPinGateIfNeeded();
   renderHeader();
   renderCountdown();
   renderCheckin();
