@@ -1,0 +1,18 @@
+{
+  "name": "Untuk Kamu — 2027",
+  "short_name": "Untuk Kamu",
+  "description": "Aplikasi pendamping magang, mood tracker, jurnal, kenangan, dan surat penyemangat.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef1f7",
+  "theme_color": "#eef1f7",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
