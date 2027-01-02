@@ -4241,10 +4241,12 @@
        ========================================================= */
     function playVideo(videoId, title, extraHTML) {
       const embed = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+      const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
       const html = `
     <div class="yt-player">
-      <iframe src="${embed}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      <iframe src="${embed}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
     </div>
+    <a href="${watchUrl}" target="_blank" rel="noopener noreferrer" class="close" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">Buka di YouTube ↗</a>
     ${extraHTML || ''}
     <button class="close" onclick="closeModal()">Tutup</button>`;
       openModal('music', title, html);
