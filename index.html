@@ -397,6 +397,9 @@
     }
 
     .btn {
+      position: relative;
+      z-index: 2;
+      touch-action: manipulation;
       border: 1px solid rgba(255, 255, 255, .9);
       background: rgba(255, 255, 255, .78);
       color: var(--txt);
@@ -414,6 +417,13 @@
       transform: scale(.95)
     }
 
+    .btn.no-anim,
+    .btn.no-anim:active,
+    [data-theme="retro"] .btn.no-anim,
+    [data-theme="retro"] .btn.no-anim:active {
+      transition: none !important;
+      transform: none !important;
+    }
     .btn.done {
       background: var(--coral-soft);
       border-color: rgba(228, 100, 184, .45);
@@ -3521,12 +3531,12 @@
       </div>
 
       <div class="sec-title">Jurnal</div>
+      <button class="btn btn-ico no-anim" style="width:100%;margin-bottom:12px" onclick="openJournalForm()"><span
+          class="ico-svg"><svg viewBox="0 0 24 24">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg></span> Tulis jurnal baru</button>
       <div class="card">
-        <button class="btn btn-ico" style="width:100%;margin-bottom:12px" onclick="openJournalForm()"><span
-            class="ico-svg"><svg viewBox="0 0 24 24">
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-            </svg></span> Tulis jurnal baru</button>
         <div id="journalList"></div>
       </div>
     </section>
@@ -5449,13 +5459,16 @@
       }, { passive: true });
     })();
 
-    /* Tilt 3D halus pada kartu (semua tema) */
+    /* Tilt 3D halus pada kartu (hanya hover mouse, tidak mengganggu tap/klik tombol) */
     (function () {
       const SEL = '.card, .cd, .letter, .banner, .turntable';
       let active = null;
       function reset(el) { if (el) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } }
       function onMove(e) {
-        /* tilt aktif di semua tema */
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        if (e.target.closest && e.target.closest('button, a, input, textarea, select, .mood-btn, .water-drop, .fthumb')) {
+          reset(active); active = null; return;
+        }
         const el = e.target.closest && e.target.closest(SEL);
         if (active && active !== el) reset(active);
         active = el;
@@ -5467,7 +5480,6 @@
         el.style.setProperty('--rx', (-py * 8).toFixed(2) + 'deg');
       }
       document.addEventListener('pointermove', onMove, { passive: true });
-      document.addEventListener('pointerdown', onMove, { passive: true });
       document.addEventListener('pointerup', () => { reset(active); active = null; }, { passive: true });
       document.addEventListener('pointerleave', () => { reset(active); active = null; }, { passive: true });
     })();
