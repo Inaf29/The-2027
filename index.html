@@ -3590,7 +3590,8 @@
           <div class="tt-btn"></div>
           <div class="tt-slider"><i></i></div>
         </div>
-        <div class="tt-title" id="ttTitle">Ketuk lagu untuk memutar</div>
+        <div class="tt-title" id="ttTitle">Ketuk piringan untuk putar semua</div>
+        <div id="ttPlayerHost" onclick="event.stopPropagation()" style="height:2px;overflow:hidden;opacity:.01;pointer-events:none"></div>
       </div>
       <div class="song-tools">
         <input id="songSearch" placeholder="Cari judul lagu atau tempel link YT..."
@@ -4477,6 +4478,7 @@
     }
 
     function openSong(id) {
+      if (ttActive) stopTurntableQueue(true);
       const s = store.songs.find(x => x.id === id);
       if (!s) return;
 
@@ -5408,18 +5410,126 @@
     }
     ICONS.palette = `<svg viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".8"/><circle cx="17.5" cy="10.5" r=".8"/><circle cx="8.5" cy="7.5" r=".8"/><circle cx="6.5" cy="12.5" r=".8"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`;
 
-    /* Turntable (tema retro): berputar saat lagu diputar */
+    /* Turntable (tema retro): putar semua playlist berurutan dari terlama ke terbaru */
+    let ttQueue = [];
+    let ttIndex = 0;
+    let ttActive = false;
+    let ttAudio = null;
+    let ttYtPlayer = null;
+    let ytApiPromise = null;
+
+    function loadYtIframeApi() {
+      if (window.YT && window.YT.Player) return Promise.resolve();
+      if (ytApiPromise) return ytApiPromise;
+      ytApiPromise = new Promise(resolve => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          if (typeof prev === 'function') prev();
+          resolve();
+        };
+        const s = document.createElement('script');
+        s.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(s);
+      });
+      return ytApiPromise;
+    }
+
     function setTurntable(playing, title) {
       const t = document.getElementById('turntable');
       if (!t) return;
       t.classList.toggle('playing', !!playing);
       const el = document.getElementById('ttTitle');
-      if (el) el.textContent = playing ? ('♪ ' + (title || 'Lagu kita')) : 'Ketuk lagu untuk memutar';
+      if (el) el.textContent = playing ? ('♪ ' + (title || 'Lagu kita')) : 'Ketuk piringan untuk putar semua';
     }
+
+    function cleanupTurntableMedia() {
+      if (ttAudio) {
+        ttAudio.onended = null;
+        ttAudio.onerror = null;
+        ttAudio.pause();
+        ttAudio.src = '';
+        ttAudio = null;
+      }
+      if (ttYtPlayer && typeof ttYtPlayer.destroy === 'function') {
+        try { ttYtPlayer.destroy(); } catch (e) {}
+        ttYtPlayer = null;
+      }
+      const host = document.getElementById('ttPlayerHost');
+      if (host) host.innerHTML = '';
+    }
+
+    function stopTurntableQueue(silent) {
+      ttActive = false;
+      ttQueue = [];
+      ttIndex = 0;
+      cleanupTurntableMedia();
+      setTurntable(false);
+      if (!silent) showToast('Pemutar dihentikan.');
+    }
+
+    async function playTurntableAt(idx) {
+      if (!ttActive) return;
+      if (idx >= ttQueue.length) {
+        stopTurntableQueue(true);
+        showToast('Semua playlist selesai diputar ✓');
+        return;
+      }
+      ttIndex = idx;
+      const song = ttQueue[idx];
+      cleanupTurntableMedia();
+      setTurntable(true, `${idx + 1}/${ttQueue.length} · ${song.title}`);
+
+      if (song.videoId && song.videoId.startsWith('audio:')) {
+        const previewUrl = song.videoId.slice(6).split('|')[0];
+        if (!previewUrl) { playTurntableAt(idx + 1); return; }
+        ttAudio = new Audio(previewUrl);
+        ttAudio.onended = () => playTurntableAt(idx + 1);
+        ttAudio.onerror = () => playTurntableAt(idx + 1);
+        ttAudio.play().catch(() => {
+          showToast('Ketuk lagi untuk memulai audio.');
+        });
+      } else if (song.videoId) {
+        const host = document.getElementById('ttPlayerHost');
+        if (!host) return;
+        const slot = document.createElement('div');
+        slot.id = 'ttYtSlot_' + Date.now();
+        host.appendChild(slot);
+        try {
+          await loadYtIframeApi();
+          if (!ttActive || ttIndex !== idx) return;
+          ttYtPlayer = new window.YT.Player(slot.id, {
+            width: '200',
+            height: '2',
+            videoId: song.videoId,
+            playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+            events: {
+              onReady: e => { try { e.target.playVideo(); } catch (err) {} },
+              onStateChange: e => { if (e.data === 0 && ttActive && ttIndex === idx) playTurntableAt(idx + 1); },
+              onError: () => { if (ttActive && ttIndex === idx) playTurntableAt(idx + 1); }
+            }
+          });
+        } catch (e) {
+          playTurntableAt(idx + 1);
+        }
+      } else {
+        playTurntableAt(idx + 1);
+      }
+    }
+
     function toggleTurntableDemo() {
-      const t = document.getElementById('turntable');
-      if (!t) return;
-      setTurntable(!t.classList.contains('playing'), 'Lagu kita');
+      if (ttActive) {
+        stopTurntableQueue(false);
+        return;
+      }
+      const list = store.songs.slice().sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+      if (!list.length) {
+        showToast('Playlist masih kosong.');
+        return;
+      }
+      ttQueue = list;
+      ttActive = true;
+      showToast(`Memutar ${list.length} lagu dari terlama...`);
+      playTurntableAt(0);
     }
 
     /* Bubbles 3D: parallax scroll + gelembung pecah saat disentuh (tema glass) */
