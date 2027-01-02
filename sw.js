@@ -1,9 +1,9 @@
-const CACHE_NAME = 'untuk-kamu-v1';
+const CACHE_NAME = 'untuk-kamu-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg'
+  './icon.jpg'
 ];
 
 self.addEventListener('install', (event) => {
