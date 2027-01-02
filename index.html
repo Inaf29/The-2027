@@ -3468,6 +3468,27 @@
         </div>
       </div>
 
+      <div class="sec-title">Inspirasi Buku <span class="count" id="bookCount"></span></div>
+      <div class="card">
+        <div class="fashion-topics" id="bookTopics"></div>
+        <div id="bookStage"></div>
+        <div class="fashion-thumbs" id="bookThumbs"></div>
+        <div class="fashion-actions">
+          <button class="btn btn-ico" onclick="shuffleBook()"><span class="ico-svg"><svg viewBox="0 0 24 24">
+                <polyline points="16 3 21 3 21 8" />
+                <line x1="4" y1="20" x2="21" y2="3" />
+                <polyline points="21 16 21 21 16 21" />
+                <line x1="15" y1="15" x2="21" y2="21" />
+                <line x1="4" y1="4" x2="9" y2="9" />
+              </svg></span> Acak Buku</button>
+          <button class="btn primary btn-ico" onclick="openBookForm()"><span class="ico-svg"><svg
+                viewBox="0 0 24 24">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg></span> Tambah Buku</button>
+        </div>
+      </div>
+
       <div class="sec-title">Pesan & Afirmasi Hari Ini</div>
       <div class="flip-wrap" id="affirmFlip" onclick="toggleAffirmFlip()">
         <div class="flip-inner">
@@ -3865,6 +3886,7 @@
     store.songs = store.songs || [];
     store.playlists = store.playlists || ['Elzia'];
     store.fashion = store.fashion || [];
+    store.books = store.books || [];
     store.water = store.water || {};
     store.magangStart = store.magangStart || '';
     store.customDailyMsg = store.customDailyMsg || '';
@@ -4092,7 +4114,32 @@
           } catch (e) {}
         }
       }
-      if (fl.data) store.fashion = fl.data.map(r => ({ id: r.id, topic: r.topic, title: r.title, imageUrl: r.image_url, custom: true, createdAt: Number(r.created_at) }));
+      if (fl.data) {
+        const fashionRows = fl.data.filter(r => !String(r.topic || '').startsWith('book:'));
+        const bookRows = fl.data.filter(r => String(r.topic || '').startsWith('book:'));
+        store.fashion = fashionRows.map(r => ({ id: r.id, topic: r.topic, title: r.title, imageUrl: r.image_url, custom: true, createdAt: Number(r.created_at) }));
+
+        const bookPaths = bookRows.map(r => String(r.image_url || '')).filter(u => u.startsWith('storage:')).map(u => u.slice(8));
+        const bookSigned = {};
+        if (bookPaths.length) {
+          const { data: signedB } = await sbClient.storage.from('memories').createSignedUrls(bookPaths, 3600);
+          if (signedB) signedB.forEach(it => { if (it.path && it.signedUrl) bookSigned[it.path] = it.signedUrl; });
+        }
+        store.books = bookRows.map(r => {
+          const rawUrl = String(r.image_url || '');
+          const isSto = rawUrl.startsWith('storage:');
+          const storagePath = isSto ? rawUrl.slice(8) : '';
+          return {
+            id: r.id,
+            topic: String(r.topic || '').slice(5) || 'Self-Growth',
+            title: r.title,
+            imageUrl: isSto ? (bookSigned[storagePath] || '') : rawUrl,
+            storagePath,
+            custom: true,
+            createdAt: Number(r.created_at)
+          };
+        });
+      }
 
       if (ph.data && ph.data.length) {
         const paths = ph.data.map(r => r.storage_path).filter(Boolean);
@@ -4139,6 +4186,7 @@
       renderStreak();
       renderWater();
       renderFashion();
+      renderBooks();
       renderMood();
       loadGratitude();
       renderLogbook();
@@ -5314,10 +5362,12 @@
       const list = filteredFashionLooks();
       activeFashionId = list.length ? list[0].id : '';
       renderFashion();
+      renderBooks();
     }
     function selectFashion(id) {
       activeFashionId = id;
       renderFashion();
+      renderBooks();
     }
     function shuffleFashion() {
       const list = filteredFashionLooks();
@@ -5327,6 +5377,7 @@
       const pick = pool[Math.floor(Math.random() * pool.length)];
       activeFashionId = pick.id;
       renderFashion();
+      renderBooks();
     }
     function renderFashion() {
       const topicsEl = $('#fashionTopics');
@@ -5422,6 +5473,169 @@
       if (!confirm('Hapus pin fashion ini?')) return;
       store.fashion = store.fashion.filter(x => x.id !== id);
       saveStore(); closeModal(); renderFashion();
+      sbDelete('fashion_looks', 'id', id);
+    }
+
+    /* =========================================================
+       INSPIRASI BUKU (LINK GAMBAR / UPLOAD GAMBAR)
+       ========================================================= */
+    const BOOK_TOPICS = ['Semua', 'Self-Growth', 'Fiksi', 'Romansa', 'Karir', 'Kutipan'];
+    let activeBookTopic = 'Semua';
+    let activeBookId = '';
+    let pendingBookDataUrl = '';
+
+    function filteredBooks() {
+      const list = store.books || [];
+      if (activeBookTopic === 'Semua') return list;
+      return list.filter(x => x.topic === activeBookTopic);
+    }
+    function setBookTopic(topic) {
+      activeBookTopic = topic;
+      const list = filteredBooks();
+      activeBookId = list.length ? list[0].id : '';
+      renderBooks();
+    }
+    function selectBook(id) {
+      activeBookId = id;
+      renderBooks();
+    }
+    function shuffleBook() {
+      const list = filteredBooks();
+      if (!list.length) return;
+      if (list.length === 1) { activeBookId = list[0].id; renderBooks(); return; }
+      const pool = list.filter(x => x.id !== activeBookId);
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      activeBookId = pick.id;
+      renderBooks();
+    }
+    function renderBooks() {
+      const topicsEl = $('#bookTopics');
+      const stageEl = $('#bookStage');
+      const thumbsEl = $('#bookThumbs');
+      const cntEl = $('#bookCount');
+      if (!topicsEl || !stageEl) return;
+
+      topicsEl.innerHTML = BOOK_TOPICS.map(t => `
+        <button class="ftopic ${activeBookTopic === t ? 'active' : ''}" onclick="setBookTopic('${t}')">${escapeHtml(t)}</button>
+      `).join('');
+
+      const list = filteredBooks();
+      if (cntEl) cntEl.textContent = list.length ? `${list.length} buku` : '';
+
+      if (!list.length) {
+        stageEl.innerHTML = `<div class="empty">Belum ada buku di topik <b>${escapeHtml(activeBookTopic)}</b>.<br>Ketuk <b>Tambah Buku</b> untuk tempel link gambar atau upload foto buku.</div>`;
+        thumbsEl.innerHTML = '';
+        return;
+      }
+
+      let current = list.find(x => x.id === activeBookId) || list[0];
+      activeBookId = current.id;
+
+      stageEl.innerHTML = `
+        <div class="fashion-frame" onclick="openBookPreview('${current.id}')">
+          <img src="${escapeHtml(current.imageUrl)}" alt="${escapeHtml(current.title || current.topic)}" loading="lazy" decoding="async" onerror="this.style.opacity='.2'">
+          <div class="fashion-overlay">
+            <div>
+              <div class="fashion-tag">${escapeHtml(current.topic)}</div>
+              <div class="fashion-title">${escapeHtml(current.title || 'Inspirasi Buku')}</div>
+            </div>
+          </div>
+        </div>`;
+
+      thumbsEl.innerHTML = list.length > 1 ? list.map(item => `
+        <div class="fthumb ${item.id === current.id ? 'active' : ''}" onclick="selectBook('${item.id}')">
+          <img src="${escapeHtml(item.imageUrl)}" alt="" loading="lazy" decoding="async">
+        </div>
+      `).join('') : '';
+    }
+    function openBookForm() {
+      pendingBookDataUrl = '';
+      const topicOpts = BOOK_TOPICS.filter(t => t !== 'Semua')
+        .map(t => `<option value="${t}" ${activeBookTopic === t ? 'selected' : ''}>${t}</option>`).join('');
+      const form = `
+        <div class="field-label">Topik Buku</div>
+        <select id="bfTopic">${topicOpts}</select>
+        <div class="field-label">Judul / Penulis / Catatan</div>
+        <input id="bfTitle" placeholder="Misal: Atomic Habits — James Clear">
+        <div class="field-label">Link Gambar (opsional)</div>
+        <input id="bfUrl" placeholder="https://...">
+        <div class="field-label">Atau Upload Gambar</div>
+        <input type="file" id="bfFile" accept="image/*" style="display:none" onchange="handleBookFilePick(this.files[0])">
+        <button class="close" type="button" id="bfUploadBtn" onclick="document.getElementById('bfFile').click()">Pilih Gambar dari Galeri</button>
+        <div class="btn-row">
+          <button class="close" onclick="closeModal()">Batal</button>
+          <button class="close primary" onclick="saveBookItem()">Simpan Buku</button>
+        </div>`;
+      openModal('book', 'Tambah Inspirasi Buku', form);
+    }
+    async function handleBookFilePick(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      try {
+        pendingBookDataUrl = await compressImage(file, 900, 0.8);
+        const btn = $('#bfUploadBtn');
+        if (btn) btn.textContent = `✓ Gambar dipilih (${file.name.slice(0, 22)})`;
+      } catch (e) {
+        showToast('Gagal memproses gambar.');
+      }
+    }
+    async function saveBookItem() {
+      const topic = $('#bfTopic').value;
+      const title = $('#bfTitle').value.trim() || topic;
+      const rawUrl = $('#bfUrl').value.trim();
+      const id = 'b_' + Date.now();
+      const createdAt = Date.now();
+      let imageUrl = rawUrl;
+      let dbImageUrl = rawUrl;
+      let storagePath = '';
+
+      if (pendingBookDataUrl) {
+        imageUrl = pendingBookDataUrl;
+        dbImageUrl = pendingBookDataUrl;
+        if (sbClient) {
+          try {
+            const path = `book_${id}.jpg`;
+            const blob = dataURLtoBlob(pendingBookDataUrl);
+            const { error: upErr } = await sbClient.storage.from('memories').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+            if (!upErr) {
+              storagePath = path;
+              dbImageUrl = 'storage:' + path;
+              const { data: signed } = await sbClient.storage.from('memories').createSignedUrls([path], 3600);
+              if (signed && signed[0] && signed[0].signedUrl) imageUrl = signed[0].signedUrl;
+            }
+          } catch (e) {}
+        }
+      } else if (!imageUrl || !/^https?:\/\//i.test(imageUrl)) {
+        showToast('Tempel link gambar (https://...) atau upload gambar.');
+        return;
+      }
+
+      const item = { id, topic, title, imageUrl, storagePath, custom: true, createdAt };
+      store.books.unshift(item);
+      activeBookTopic = topic;
+      activeBookId = id;
+      pendingBookDataUrl = '';
+      saveStore(); closeModal(); renderBooks();
+      sbUpsert('fashion_looks', { id, topic: 'book:' + topic, title, image_url: dbImageUrl, created_at: createdAt });
+      showToast('Inspirasi buku disimpan ✓');
+    }
+    function openBookPreview(id) {
+      const item = (store.books || []).find(x => x.id === id);
+      if (!item) return;
+      const html = `
+        <img class="photo-preview" style="max-height:380px" src="${escapeHtml(item.imageUrl)}" alt="">
+        <div class="info-box"><b>Topik:</b> ${escapeHtml(item.topic)}<br><b>Judul:</b> ${escapeHtml(item.title || 'Inspirasi Buku')}</div>
+        <button class="close" onclick="deleteBookItem('${item.id}')">Hapus Buku</button>
+        <button class="close" onclick="closeModal()">Tutup</button>`;
+      openModal('book', item.title || 'Inspirasi Buku', html);
+    }
+    async function deleteBookItem(id) {
+      if (!confirm('Hapus inspirasi buku ini?')) return;
+      const item = (store.books || []).find(x => x.id === id);
+      if (sbClient && item && item.storagePath) {
+        await sbClient.storage.from('memories').remove([item.storagePath]);
+      }
+      store.books = (store.books || []).filter(x => x.id !== id);
+      saveStore(); closeModal(); renderBooks();
       sbDelete('fashion_looks', 'id', id);
     }
 
@@ -5741,6 +5955,7 @@
       renderWater();
       renderAffirmBack();
       renderFashion();
+      renderBooks();
       renderMood();
       renderLogbook();
       renderLetters();
