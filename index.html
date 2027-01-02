@@ -612,12 +612,14 @@
     /* ---------- SONG / YT MUSIC ---------- */
     .song-tools {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       margin-bottom: 6px
     }
 
     .song-tools input {
-      flex: 1;
+      flex: 1 1 160px;
+      min-width: 0;
       background: #ffffff;
       border: 1px solid var(--line);
       color: var(--txt);
@@ -627,6 +629,19 @@
       font-family: var(--sans);
       outline: none;
       box-shadow: 0 4px 12px rgba(26, 35, 45, .04);
+    }
+
+    .song-tools select {
+      flex: none;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 11px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--txt);
+      font-family: var(--sans);
+      outline: none;
     }
 
     .song-tools input::placeholder {
@@ -2489,6 +2504,7 @@
 
     /* --- input --- */
     [data-theme="retro"] .song-tools input,
+    [data-theme="retro"] .song-tools select,
     [data-theme="retro"] .add-row input,
     [data-theme="retro"] .gr-row input,
     [data-theme="retro"] .modal-box input,
@@ -3594,12 +3610,12 @@
         <div id="ttPlayerHost" onclick="event.stopPropagation()" style="position:fixed;bottom:0;right:0;width:200px;height:200px;opacity:.001;pointer-events:none;z-index:-1"></div>
       </div>
       <div class="song-tools">
-        <input id="songSearch" placeholder="Tempel link YouTube / YT Music..."
+        <input id="songSearch" placeholder="Cari judul lagu atau tempel link YT..."
           onkeydown="if(event.key==='Enter')doSearch()">
-        <select id="songAlbumPick" style="flex:none;background:#fff;border:1px solid var(--line);border-radius:999px;padding:0 12px;font-size:12.5px;font-weight:700;color:var(--txt);font-family:var(--sans);outline:none">
+        <select id="songAlbumPick">
           <option value="Elzia" selected>Elzia</option>
         </select>
-        <button class="btn primary" onclick="doSearch()">Tambah</button>
+        <button class="btn primary" onclick="doSearch()">Cari</button>
       </div>
       <div class="fashion-topics" id="songAlbums" style="margin-top:10px"></div>
       <div id="searchResults"></div>
@@ -4390,38 +4406,50 @@
         return;
       }
 
+      // 1. Jika input berupa link YouTube / YT Music -> simpan full lagu langsung
       const videoId = extractYouTubeId(q);
-      if (!videoId) {
-        showToast('Tempel link YouTube / YT Music yang valid ya.');
-        return;
-      }
-      if (store.songs.some(s => s.videoId === videoId)) {
-        showToast('Lagu ini sudah ada di playlist.');
+      if (videoId) {
+        if (store.songs.some(s => s.videoId === videoId)) {
+          showToast('Lagu ini sudah ada di playlist.');
+          $('#songSearch').value = '';
+          return;
+        }
+        $('#searchResults').innerHTML = '<div class="empty">Mengambil info lagu...</div>';
+        const meta = await fetchYtOembed(videoId);
+        const pickEl = $('#songAlbumPick');
+        const album = (pickEl && pickEl.value) ? pickEl.value : 'Elzia';
+        const songObj = {
+          id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          title: meta.title,
+          artist: meta.artist,
+          videoId,
+          album,
+          note: '',
+          addedAt: Date.now()
+        };
+        store.songs.push(songObj);
+        saveStore();
+        sbUpsert('songs', { id: songObj.id, title: songObj.title, artist: songObj.artist, video_id: songObj.videoId, note: encodeSongNote(album, ''), added_at: songObj.addedAt });
         $('#songSearch').value = '';
+        $('#searchResults').innerHTML = '';
+        $('#songList').style.display = '';
+        activeSongAlbum = album;
+        renderSongs();
+        showToast(`Ditambahkan ke playlist ${album} ✓`);
         return;
       }
-      $('#searchResults').innerHTML = '<div class="empty">Mengambil info lagu...</div>';
-      const meta = await fetchYtOembed(videoId);
-      const pickEl = $('#songAlbumPick');
-      const album = (pickEl && pickEl.value) ? pickEl.value : 'Santai';
-      const songObj = {
-        id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        title: meta.title,
-        artist: meta.artist,
-        videoId,
-        album,
-        note: '',
-        addedAt: Date.now()
-      };
-      store.songs.push(songObj);
-      saveStore();
-      sbUpsert('songs', { id: songObj.id, title: songObj.title, artist: songObj.artist, video_id: songObj.videoId, note: encodeSongNote(album, ''), added_at: songObj.addedAt });
-      $('#songSearch').value = '';
-      $('#searchResults').innerHTML = '';
-      $('#songList').style.display = '';
-      activeSongAlbum = album;
-      renderSongs();
-      showToast(`Ditambahkan ke album ${album} ✓`);
+
+      // 2. Cari berdasarkan judul (YouTube API jika ada key, atau iTunes 30 detik gratis)
+      $('#songList').style.display = 'none';
+      $('#searchResults').innerHTML = '<div class="empty">Mencari lagu...</div>';
+
+      try {
+        currentResults = getYtKey() ? await ytSearch(q) : await itunesSearch(q);
+        renderSearchResults(q);
+      } catch (e) {
+        currentResults = [];
+        $('#searchResults').innerHTML = '<div class="empty">Gagal mencari lagu. Cek koneksi internet atau coba tempel link YouTube.</div>';
+      }
     }
 
     function renderSearchResults(q) {
@@ -4486,20 +4514,24 @@
         if (fromModal) closeModal();
         return;
       }
+      const pickEl = $('#songAlbumPick');
+      const album = (pickEl && pickEl.value) ? pickEl.value : (activeSongAlbum !== 'Semua' ? activeSongAlbum : 'Elzia');
       const songObj = {
         id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         title: r.title,
         artist: r.channel,
         videoId: r.videoId,
+        album,
         note: '',
         addedAt: Date.now()
       };
       store.songs.push(songObj);
       saveStore();
-      sbUpsert('songs', { id: songObj.id, title: songObj.title, artist: songObj.artist, video_id: songObj.videoId, note: '', added_at: songObj.addedAt });
+      sbUpsert('songs', { id: songObj.id, title: songObj.title, artist: songObj.artist, video_id: songObj.videoId, note: encodeSongNote(album, ''), added_at: songObj.addedAt });
       if (fromModal) closeModal();
       renderSearchResults($('#songSearch').value.trim());
       renderSongs();
+      showToast(`Ditambahkan ke playlist ${album} ✓`);
     }
 
     /* =========================================================
@@ -4570,7 +4602,7 @@
         : '';
       const actions = `
     <div class="btn-row">
-      <button class="close" onclick="editSongNote('${s.id}')">Edit catatan</button>
+      <button class="close" onclick="editSongNote('${s.id}')">Edit lagu</button>
       <button class="close" onclick="deleteSong('${s.id}')">Hapus</button>
     </div>`;
 
@@ -4591,28 +4623,41 @@
       if (!s) return;
       const curAlbum = s.album || decodeSongNote(s.note).album;
       const curNote = s.album ? (s.note || '') : decodeSongNote(s.note).note;
+      const curYt = (s.videoId && !s.videoId.startsWith('audio:')) ? `https://youtu.be/${s.videoId}` : '';
       const albumOpts = getAllPlaylists()
         .map(a => `<option value="${escapeHtml(a)}" ${curAlbum===a?'selected':''}>${escapeHtml(a)}</option>`).join('');
       const html = `
     <div class="field-label">Playlist</div>
     <select id="snAlbum">${albumOpts}</select>
+    <div class="field-label">Link Video YouTube (opsional, untuk full durasi)</div>
+    <input id="snYtUrl" value="${escapeHtml(curYt)}" placeholder="https://youtu.be/... atau link YouTube">
     <div class="field-label">Catatan</div>
     <input id="snInput" value="${escapeHtml(curNote)}" placeholder="Misal: lagu yang inget kamu">
     <div class="btn-row">
       <button class="close" onclick="closeModal()">Batal</button>
       <button class="close primary" onclick="saveSongNote('${s.id}')">Simpan</button>
     </div>`;
-      openModal('edit', 'Edit Playlist & Catatan', html);
+      openModal('edit', 'Edit Lagu & Link Video', html);
     }
     function saveSongNote(id) {
       const s = store.songs.find(x => x.id === id);
       if (!s) return;
       s.album = ($('#snAlbum') && $('#snAlbum').value) ? $('#snAlbum').value : 'Elzia';
       s.note = $('#snInput').value.trim();
+      const rawYt = ($('#snYtUrl') && $('#snYtUrl').value || '').trim();
+      if (rawYt) {
+        const ytId = extractYouTubeId(rawYt);
+        if (!ytId) {
+          showToast('Link YouTube tidak valid.');
+          return;
+        }
+        s.videoId = ytId;
+      }
       saveStore();
       sbUpsert('songs', { id: s.id, title: s.title, artist: s.artist || '', video_id: s.videoId || '', note: encodeSongNote(s.album, s.note), added_at: s.addedAt || Date.now() });
       closeModal();
       renderSongs();
+      showToast('Lagu diperbarui ✓');
     }
     function deleteSong(id) {
       if (!confirm('Hapus lagu ini dari playlist?')) return;
