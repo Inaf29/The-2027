@@ -3022,6 +3022,37 @@
       text-overflow: ellipsis;
     }
 
+    .tt-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .tt-ctrl {
+      flex: 1;
+      padding: 9px 8px;
+      border: 3px solid #2b2118;
+      border-radius: 10px;
+      background: #fff8e6;
+      color: #2b2118;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 #2b2118;
+      transition: transform .08s ease, box-shadow .08s ease;
+    }
+
+    .tt-ctrl:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 #2b2118;
+    }
+
+    .tt-ctrl.main {
+      background: #ee6c3a;
+      color: #fff8e6;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .tt-record {
         animation: none
@@ -3614,8 +3645,8 @@
       <div class="photo-grid" id="photoGrid"></div>
 
       <div class="sec-title">Playlist Musik <span class="count" id="songCount"></span></div>
-      <div class="turntable" id="turntable" onclick="toggleTurntableDemo()" title="Ketuk untuk putar / berhenti">
-        <div class="tt-body">
+      <div class="turntable" id="turntable">
+        <div class="tt-body" onclick="toggleTurntableDemo()" title="Ketuk piringan untuk putar / berhenti">
           <i class="tt-screw s1"></i><i class="tt-screw s2"></i><i class="tt-screw s3"></i><i class="tt-screw s4"></i>
           <div class="tt-platter">
             <div class="tt-record">
@@ -3628,7 +3659,12 @@
           <div class="tt-slider"><i></i></div>
         </div>
         <div class="tt-title" id="ttTitle">Ketuk piringan untuk putar: Elzia</div>
-        <div id="ttPlayerHost" onclick="event.stopPropagation()" style="position:fixed;bottom:0;right:0;width:200px;height:200px;opacity:.001;pointer-events:none;z-index:-1"></div>
+        <div class="tt-controls">
+          <button class="tt-ctrl" type="button" onclick="prevTurntableTrack()">⏮ Prev</button>
+          <button class="tt-ctrl main" type="button" id="ttPlayBtn" onclick="toggleTurntableDemo()">▶ Putar</button>
+          <button class="tt-ctrl" type="button" onclick="nextTurntableTrack()">Next ⏭</button>
+        </div>
+        <div id="ttPlayerHost" style="position:fixed;bottom:0;right:0;width:200px;height:200px;opacity:.001;pointer-events:none;z-index:-1"></div>
       </div>
       <div class="song-tools">
         <input id="songSearch" placeholder="Cari judul lagu atau tempel link YT..."
@@ -5789,6 +5825,8 @@
       t.classList.toggle('playing', !!playing);
       const el = document.getElementById('ttTitle');
       if (el) el.textContent = playing ? ('♪ ' + (title || 'Lagu kita')) : ('Ketuk piringan untuk putar: ' + activeSongAlbum);
+      const btn = document.getElementById('ttPlayBtn');
+      if (btn) btn.textContent = playing ? '⏸ Stop' : '▶ Putar';
     }
 
     function cleanupTurntableMedia() {
@@ -5882,6 +5920,24 @@
       ttActive = true;
       showToast(`Memutar album ${activeSongAlbum} (${list.length} lagu)...`);
       playTurntableAt(0);
+    }
+
+    function prevTurntableTrack() {
+      if (!ttActive || !ttQueue.length) {
+        toggleTurntableDemo();
+        return;
+      }
+      const prevIdx = (ttIndex - 1 + ttQueue.length) % ttQueue.length;
+      playTurntableAt(prevIdx);
+    }
+
+    function nextTurntableTrack() {
+      if (!ttActive || !ttQueue.length) {
+        toggleTurntableDemo();
+        return;
+      }
+      const nextIdx = (ttIndex + 1) % ttQueue.length;
+      playTurntableAt(nextIdx);
     }
 
     /* Bubbles 3D: parallax scroll + gelembung pecah saat disentuh (tema glass) */
