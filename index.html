@@ -3590,15 +3590,18 @@
           <div class="tt-btn"></div>
           <div class="tt-slider"><i></i></div>
         </div>
-        <div class="tt-title" id="ttTitle">Ketuk piringan untuk putar semua</div>
-        <div id="ttPlayerHost" onclick="event.stopPropagation()" style="height:2px;overflow:hidden;opacity:.01;pointer-events:none"></div>
+        <div class="tt-title" id="ttTitle">Ketuk piringan untuk putar: Elzia</div>
+        <div id="ttPlayerHost" onclick="event.stopPropagation()" style="position:fixed;bottom:0;right:0;width:200px;height:200px;opacity:.001;pointer-events:none;z-index:-1"></div>
       </div>
       <div class="song-tools">
-        <input id="songSearch" placeholder="Cari judul lagu atau tempel link YT..."
+        <input id="songSearch" placeholder="Tempel link YouTube / YT Music..."
           onkeydown="if(event.key==='Enter')doSearch()">
-        <button class="btn primary" onclick="doSearch()">Cari</button>
+        <select id="songAlbumPick" style="flex:none;background:#fff;border:1px solid var(--line);border-radius:999px;padding:0 12px;font-size:12.5px;font-weight:700;color:var(--txt);font-family:var(--sans);outline:none">
+          <option value="Elzia" selected>Elzia</option>
+        </select>
+        <button class="btn primary" onclick="doSearch()">Tambah</button>
       </div>
-      <div class="key-hint" id="keyHint"></div>
+      <div class="fashion-topics" id="songAlbums" style="margin-top:10px"></div>
       <div id="searchResults"></div>
       <div id="songList"></div>
     </section>
@@ -3844,6 +3847,7 @@
     store.letters = store.letters || [];
     store.wishlist = store.wishlist || [];
     store.songs = store.songs || [];
+    store.playlists = store.playlists || ['Elzia'];
     store.fashion = store.fashion || [];
     store.water = store.water || {};
     store.magangStart = store.magangStart || '';
@@ -4055,12 +4059,22 @@
       if (jn.data) store.journal = jn.data.map(r => ({ id: r.id, dateLabel: r.date_label, text: r.text, mood: r.mood, createdAt: Number(r.created_at) }));
       if (lt.data) store.letters = lt.data.map(r => ({ id: r.id, ic: r.ic, title: r.title, sub: r.sub, body: r.body, custom: true, sender: r.sender, createdAt: Number(r.created_at) }));
       if (wl.data) store.wishlist = wl.data.map(r => ({ id: r.id, text: r.text, done: !!r.done, createdAt: Number(r.created_at) }));
-      if (sg.data) store.songs = sg.data.map(r => ({ id: r.id, title: r.title, artist: r.artist, videoId: r.video_id, note: r.note, addedAt: Number(r.added_at) }));
+      if (sg.data) store.songs = sg.data.map(r => {
+        const dec = decodeSongNote(r.note);
+        return { id: r.id, title: r.title, artist: r.artist, videoId: r.video_id, album: dec.album, note: dec.note, addedAt: Number(r.added_at) };
+      });
       if (dm.data) {
         const todayRow = dm.data.find(r => r.id === 'today');
         if (todayRow && todayRow.message) store.customDailyMsg = todayRow.message;
         const startRow = dm.data.find(r => r.id === 'magang_start');
         if (startRow && startRow.message) store.magangStart = startRow.message;
+        const plRow = dm.data.find(r => r.id === 'playlists');
+        if (plRow && plRow.message) {
+          try {
+            const parsed = JSON.parse(plRow.message);
+            if (Array.isArray(parsed) && parsed.length) store.playlists = parsed;
+          } catch (e) {}
+        }
       }
       if (fl.data) store.fashion = fl.data.map(r => ({ id: r.id, topic: r.topic, title: r.title, imageUrl: r.image_url, custom: true, createdAt: Number(r.created_at) }));
 
@@ -4266,11 +4280,58 @@
       if (k) showToast('API key disimpan ✓');
     }
 
-    function renderKeyHint() {
-      const has = !!getYtKey();
-      $('#keyHint').innerHTML = has
-        ? `<button class="ok btn-ico" onclick="openKeySetup()">${svgIcon('key')} YouTube Search aktif ✓</button>`
-        : `<button class="btn-ico" onclick="openKeySetup()">${svgIcon('music')} Cari gratis aktif · Tempel link YT untuk full lagu</button>`;
+    function renderKeyHint() {}
+
+    let activeSongAlbum = 'Elzia';
+
+    function getAllPlaylists() {
+      const set = new Set(['Elzia']);
+      (store.playlists || []).forEach(p => { if (p && p.trim()) set.add(p.trim()); });
+      (store.songs || []).forEach(s => {
+        const a = s.album || decodeSongNote(s.note).album;
+        if (a && a !== 'Semua') set.add(a);
+      });
+      return Array.from(set);
+    }
+    function encodeSongNote(album, note) {
+      const a = album && album !== 'Semua' ? album : 'Elzia';
+      return `[[album:${a}]]${note || ''}`;
+    }
+    function decodeSongNote(raw) {
+      const s = String(raw || '');
+      const m = s.match(/^\[\[album:([^\]]+)\]\](.*)$/s);
+      if (m) return { album: m[1], note: m[2] };
+      return { album: 'Elzia', note: s };
+    }
+    function setSongAlbum(album) {
+      activeSongAlbum = album;
+      const pick = $('#songAlbumPick');
+      if (pick && album !== 'Semua') pick.value = album;
+      renderSongs();
+    }
+    function openNewPlaylistForm() {
+      const form = `
+        <div class="field-label">Nama Playlist</div>
+        <input id="newPlInput" placeholder="Misal: Nafi, Favorit, Roadtrip...">
+        <div class="btn-row">
+          <button class="close" onclick="closeModal()">Batal</button>
+          <button class="close primary" onclick="createNewPlaylist()">Buat Playlist</button>
+        </div>`;
+      openModal('music', 'Tambah Playlist Baru', form);
+    }
+    function createNewPlaylist() {
+      const name = ($('#newPlInput') && $('#newPlInput').value || '').trim();
+      if (!name) { showToast('Isi nama playlist dulu ya.'); return; }
+      const list = getAllPlaylists();
+      if (!list.includes(name)) {
+        store.playlists = [...list, name];
+        saveStore();
+        sbUpsert('daily_messages', { id: 'playlists', message: JSON.stringify(store.playlists), updated_at: new Date().toISOString() });
+      }
+      activeSongAlbum = name;
+      closeModal();
+      renderSongs();
+      showToast(`Playlist "${name}" dibuat ✓`);
     }
 
     /* =========================================================
@@ -4327,45 +4388,38 @@
         return;
       }
 
-      // 1. Jika input berupa link YouTube / YT Music -> simpan full lagu gratis tanpa API Key
       const videoId = extractYouTubeId(q);
-      if (videoId) {
-        if (store.songs.some(s => s.videoId === videoId)) {
-          showToast('Lagu ini sudah ada di playlist.');
-          $('#songSearch').value = '';
-          return;
-        }
-        $('#searchResults').innerHTML = '<div class="empty">Mengambil info lagu...</div>';
-        const meta = await fetchYtOembed(videoId);
-        const songObj = {
-          id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          title: meta.title,
-          artist: meta.artist,
-          videoId,
-          note: '',
-          addedAt: Date.now()
-        };
-        store.songs.push(songObj);
-        saveStore();
-        sbUpsert('songs', { id: songObj.id, title: songObj.title, artist: songObj.artist, video_id: songObj.videoId, note: '', added_at: songObj.addedAt });
-        $('#songSearch').value = '';
-        $('#searchResults').innerHTML = '';
-        $('#songList').style.display = '';
-        renderSongs();
+      if (!videoId) {
+        showToast('Tempel link YouTube / YT Music yang valid ya.');
         return;
       }
-
-      // 2. Cari berdasarkan judul: pakai YouTube API jika ada key, atau iTunes API (100% gratis tanpa API key)
-      $('#songList').style.display = 'none';
-      $('#searchResults').innerHTML = '<div class="empty">Mencari lagu...</div>';
-
-      try {
-        currentResults = getYtKey() ? await ytSearch(q) : await itunesSearch(q);
-        renderSearchResults(q);
-      } catch (e) {
-        currentResults = [];
-        $('#searchResults').innerHTML = '<div class="empty">Gagal mencari lagu. Cek koneksi internet atau coba tempel link YouTube.</div>';
+      if (store.songs.some(s => s.videoId === videoId)) {
+        showToast('Lagu ini sudah ada di playlist.');
+        $('#songSearch').value = '';
+        return;
       }
+      $('#searchResults').innerHTML = '<div class="empty">Mengambil info lagu...</div>';
+      const meta = await fetchYtOembed(videoId);
+      const pickEl = $('#songAlbumPick');
+      const album = (pickEl && pickEl.value) ? pickEl.value : 'Santai';
+      const songObj = {
+        id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title: meta.title,
+        artist: meta.artist,
+        videoId,
+        album,
+        note: '',
+        addedAt: Date.now()
+      };
+      store.songs.push(songObj);
+      saveStore();
+      sbUpsert('songs', { id: songObj.id, title: songObj.title, artist: songObj.artist, video_id: songObj.videoId, note: encodeSongNote(album, ''), added_at: songObj.addedAt });
+      $('#songSearch').value = '';
+      $('#searchResults').innerHTML = '';
+      $('#songList').style.display = '';
+      activeSongAlbum = album;
+      renderSongs();
+      showToast(`Ditambahkan ke album ${album} ✓`);
     }
 
     function renderSearchResults(q) {
@@ -4450,11 +4504,37 @@
        PLAYLIST
        ========================================================= */
     function renderSongs() {
-      const list = store.songs.slice().sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
-      $('#songCount').textContent = store.songs.length ? `${store.songs.length} lagu` : '';
+      const playlists = getAllPlaylists();
+      const tabs = ['Semua', ...playlists];
+      const albumsEl = $('#songAlbums');
+      if (albumsEl) {
+        albumsEl.innerHTML = tabs.map(a => `
+          <button class="ftopic ${activeSongAlbum === a ? 'active' : ''}" onclick="setSongAlbum('${escapeHtml(a).replace(/'/g, "\\'")}')">${escapeHtml(a)}</button>
+        `).join('') + `<button class="ftopic" onclick="openNewPlaylistForm()" style="border-style:dashed">+ Playlist</button>`;
+      }
+
+      const pick = $('#songAlbumPick');
+      if (pick) {
+        const curPick = playlists.includes(activeSongAlbum) ? activeSongAlbum : (playlists.includes(pick.value) ? pick.value : playlists[0]);
+        pick.innerHTML = playlists.map(p => `<option value="${escapeHtml(p)}" ${curPick===p?'selected':''}>${escapeHtml(p)}</option>`).join('');
+      }
+
+      const normalized = store.songs.map(s => {
+        if (!s.album) {
+          const dec = decodeSongNote(s.note);
+          return Object.assign({}, s, { album: dec.album, note: dec.note });
+        }
+        return s;
+      });
+      const filtered = activeSongAlbum === 'Semua'
+        ? normalized
+        : normalized.filter(s => (s.album || 'Elzia') === activeSongAlbum);
+      const list = filtered.slice().sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+      $('#songCount').textContent = filtered.length ? `${filtered.length} lagu` : '';
+      if (!ttActive) setTurntable(false);
 
       if (!list.length) {
-        $('#songList').innerHTML = '<div class="empty">Belum ada lagu.<br>Salin link lagu dari YouTube / YT Music, tempel di atas, lalu tekan <b>Tambah</b>.</div>';
+        $('#songList').innerHTML = `<div class="empty">Belum ada lagu di playlist <b>${escapeHtml(activeSongAlbum)}</b>.<br>Tempel link YouTube / YT Music di atas, pilih <b>${escapeHtml(activeSongAlbum)}</b>, lalu tekan <b>Tambah</b>.</div>`;
         return;
       }
 
@@ -4466,12 +4546,13 @@
         } else if (s.videoId) {
           thumb = `style="background-image:url('https://i.ytimg.com/vi/${s.videoId}/mqdefault.jpg')"`;
         }
+        const sub = `${s.album || 'Elzia'} · ${s.artist || s.note || 'Lagu kita'}`;
         return `
       <div class="song" onclick="openSong('${s.id}')">
         <div class="cover" ${thumb}>${thumb ? '' : '♪'}</div>
         <div class="meta">
           <div class="st">${escapeHtml(s.title)}</div>
-          <div class="sa">${escapeHtml(s.artist || s.note || 'Lagu kita')}</div>
+          <div class="sa">${escapeHtml(sub)}</div>
         </div>
       </div>`;
       }).join('');
@@ -4506,21 +4587,28 @@
     function editSongNote(id) {
       const s = store.songs.find(x => x.id === id);
       if (!s) return;
+      const curAlbum = s.album || decodeSongNote(s.note).album;
+      const curNote = s.album ? (s.note || '') : decodeSongNote(s.note).note;
+      const albumOpts = getAllPlaylists()
+        .map(a => `<option value="${escapeHtml(a)}" ${curAlbum===a?'selected':''}>${escapeHtml(a)}</option>`).join('');
       const html = `
+    <div class="field-label">Playlist</div>
+    <select id="snAlbum">${albumOpts}</select>
     <div class="field-label">Catatan</div>
-    <input id="snInput" value="${escapeHtml(s.note || '')}" placeholder="Misal: lagu yang inget kamu">
+    <input id="snInput" value="${escapeHtml(curNote)}" placeholder="Misal: lagu yang inget kamu">
     <div class="btn-row">
       <button class="close" onclick="closeModal()">Batal</button>
       <button class="close primary" onclick="saveSongNote('${s.id}')">Simpan</button>
     </div>`;
-      openModal('edit', 'Edit Catatan', html);
+      openModal('edit', 'Edit Playlist & Catatan', html);
     }
     function saveSongNote(id) {
       const s = store.songs.find(x => x.id === id);
       if (!s) return;
+      s.album = ($('#snAlbum') && $('#snAlbum').value) ? $('#snAlbum').value : 'Elzia';
       s.note = $('#snInput').value.trim();
       saveStore();
-      sbUpsert('songs', { id: s.id, title: s.title, artist: s.artist || '', video_id: s.videoId || '', note: s.note, added_at: s.addedAt || Date.now() });
+      sbUpsert('songs', { id: s.id, title: s.title, artist: s.artist || '', video_id: s.videoId || '', note: encodeSongNote(s.album, s.note), added_at: s.addedAt || Date.now() });
       closeModal();
       renderSongs();
     }
@@ -5439,7 +5527,7 @@
       if (!t) return;
       t.classList.toggle('playing', !!playing);
       const el = document.getElementById('ttTitle');
-      if (el) el.textContent = playing ? ('♪ ' + (title || 'Lagu kita')) : 'Ketuk piringan untuk putar semua';
+      if (el) el.textContent = playing ? ('♪ ' + (title || 'Lagu kita')) : ('Ketuk piringan untuk putar: ' + activeSongAlbum);
     }
 
     function cleanupTurntableMedia() {
@@ -5499,7 +5587,7 @@
           if (!ttActive || ttIndex !== idx) return;
           ttYtPlayer = new window.YT.Player(slot.id, {
             width: '200',
-            height: '2',
+            height: '200',
             videoId: song.videoId,
             playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
             events: {
@@ -5521,14 +5609,17 @@
         stopTurntableQueue(false);
         return;
       }
-      const list = store.songs.slice().sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+      const base = activeSongAlbum === 'Semua'
+        ? store.songs
+        : store.songs.filter(s => ((s.album || decodeSongNote(s.note).album) === activeSongAlbum));
+      const list = base.slice().sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
       if (!list.length) {
-        showToast('Playlist masih kosong.');
+        showToast(activeSongAlbum === 'Semua' ? 'Playlist masih kosong.' : `Album ${activeSongAlbum} masih kosong.`);
         return;
       }
       ttQueue = list;
       ttActive = true;
-      showToast(`Memutar ${list.length} lagu dari terlama...`);
+      showToast(`Memutar album ${activeSongAlbum} (${list.length} lagu)...`);
       playTurntableAt(0);
     }
 
